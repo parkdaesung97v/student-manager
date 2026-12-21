@@ -9,3 +9,6 @@ node_modules/
 
 # Wrangler 임시 파일 (내 PC 연습 DB 포함)
 .wrangler/
+
+# 공부용 문서 (GitHub에 올리지 않음)
+STUDY.md

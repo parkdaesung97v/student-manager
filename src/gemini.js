@@ -1,6 +1,6 @@
 // Google Gemini API로 안내문 초안을 받아옵니다. (무료 버전)
 // 키는 env.GEMINI_API_KEY (wrangler secret). 코드와 로그에는 절대 남기지 않습니다.
-// 개인정보 보호: AI에게는 강좌명, 기간, 안내 종류, 인원 수만 보냅니다. 이름과 연락처는 보내지 않습니다.
+// 개인정보 보호: AI에게는 강좌명, 기간, 안내 종류만 보냅니다. (인원 수도 보내지 않습니다) 이름과 연락처는 보내지 않습니다.
 import { ApiError } from "./errors.js";
 
 const KIND_GUIDE = {
