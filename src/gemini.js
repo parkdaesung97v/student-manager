@@ -21,7 +21,8 @@ function buildPrompt(course, kind) {
     "규칙:",
     `- 강좌명은 "${course.name}"라고 본문에 그대로 써 넣는다. [강좌]처럼 대괄호로 비워 두지 않는다.`,
     "- 존댓말로 정중하고 친절하게, 300자 안쪽으로 짧게 쓴다.",
-    "- 모르는 내용(장소, 시간, 전화번호, 담당자 이름 등)은 지어내지 말고 [장소], [시간], [연락처], [담당자]처럼 대괄호 자리표시로 남긴다.",
+    "- 대괄호 빈칸은 [이름], [담당자], [연락처] 세 개만 쓸 수 있다. 이 세 개 말고 [시간], [장소], [날짜] 같은 다른 빈칸은 절대 만들지 않는다.",
+    "- 시간, 장소처럼 모르는 내용은 지어내지 말고, 그 내용을 아예 언급하지 않는 문장으로 쓴다.",
     "- 제목, 설명, 따옴표, 마크다운 없이 문자 본문만 출력한다.",
   ].join("\n");
 }
@@ -83,6 +84,21 @@ export async function writeNotice(env, course, kind) {
   const data = await res.json().catch(() => null);
   const out = (data?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
   if (out === "") throw new ApiError(502, "AI가 안내문을 만들지 못했어요. 다시 시도해주세요");
-  // 혹시 AI가 그래도 [강좌]를 비워 두면 실제 강좌명으로 바꿉니다. ([이름], [연락처]는 일부러 그대로 둠)
-  return out.replace(/\[강좌명?\]/g, () => course.name);
+  // 혹시 AI가 그래도 [강좌]를 비워 두면 실제 강좌명으로 바꿉니다.
+  const cleaned = dropUnknownBlanks(out.replace(/\[강좌명?\]/g, () => course.name));
+  if (cleaned === "") throw new ApiError(502, "AI가 쓸 만한 안내문을 만들지 못했어요. 다시 시도해주세요");
+  return cleaned;
+}
+
+// 허용한 빈칸 세 개([이름], [담당자], [연락처])만 남깁니다.
+// 그 밖의 [ ] 빈칸이 들어 있는 문장은 통째로 뺍니다. (줄은 그대로 두고, 줄 안의 문장 단위로 판단)
+const ALLOWED_BLANKS = new Set(["이름", "담당자", "연락처"]);
+
+function dropUnknownBlanks(text) {
+  const hasBadBlank = (s) => [...s.matchAll(/\[([^\]]*)\]/g)].some((m) => !ALLOWED_BLANKS.has(m[1].trim()));
+  const lines = text.split("\n").map((line) => {
+    const sentences = line.match(/[^.!?]+[.!?]*\s*/g) ?? [line];
+    return sentences.filter((s) => !hasBadBlank(s)).join("").trimEnd();
+  });
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
