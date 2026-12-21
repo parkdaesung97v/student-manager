@@ -1,0 +1,11 @@
+node_modules/
+
+# 내 PC 테스트용 비밀 값. GitHub에 올라가면 안 됩니다.
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.dev.vars.example
+
+# Wrangler 임시 파일 (내 PC 연습 DB 포함)
+.wrangler/

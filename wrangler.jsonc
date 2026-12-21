@@ -1,0 +1,29 @@
+{
+  // Worker 이름. 주소가 https://student-manager.<내계정>.workers.dev 로 만들어집니다.
+  "name": "student-manager",
+
+  // 요청이 들어오면 가장 먼저 실행되는 파일
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+
+  // public 폴더의 화면 파일(html, css, js)을 그대로 보여줍니다.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+
+  // 사용할 Gemini 모델 이름. 모델이 바뀌면 여기만 고치면 됩니다. (API 키는 비밀 값이라 여기에 적지 않습니다)
+  "vars": {
+    "GEMINI_MODEL": "gemini-2.5-flash"
+  },
+
+  // D1 데이터베이스 연결. 코드에서 env.DB 로 씁니다.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "student-manager-db",
+      "database_id": "0d722d88-bbbc-44a2-9d72-35c7092a6ea4",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
