@@ -14,7 +14,7 @@
 
   // 사용할 Gemini 모델 이름. 모델이 바뀌면 여기만 고치면 됩니다. (API 키는 비밀 값이라 여기에 적지 않습니다)
   "vars": {
-    "GEMINI_MODEL": "gemini-2.5-flash"
+    "GEMINI_MODEL": "gemini-3.5-flash-lite"
   },
 
   // D1 데이터베이스 연결. 코드에서 env.DB 로 씁니다.

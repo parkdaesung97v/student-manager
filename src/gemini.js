@@ -14,15 +14,28 @@ function buildPrompt(course, kind) {
     "너는 교육기관 담당자를 돕는 글쓰기 도우미야.",
     "수강생에게 보낼 문자메시지 초안을 한국어로 한 편만 써줘.",
     "",
-    `[강좌] ${course.name}`,
-    `[기간] ${course.start_date} ~ ${course.end_date}`,
-    `[안내 종류] ${KIND_GUIDE[kind]}`,
+    `강좌명: ${course.name}`,
+    `기간: ${course.start_date} ~ ${course.end_date}`,
+    `안내 종류: ${KIND_GUIDE[kind]}`,
     "",
     "규칙:",
+    `- 강좌명은 "${course.name}"라고 본문에 그대로 써 넣는다. [강좌]처럼 대괄호로 비워 두지 않는다.`,
     "- 존댓말로 정중하고 친절하게, 300자 안쪽으로 짧게 쓴다.",
     "- 모르는 내용(장소, 시간, 전화번호, 담당자 이름 등)은 지어내지 말고 [장소], [시간], [연락처], [담당자]처럼 대괄호 자리표시로 남긴다.",
     "- 제목, 설명, 따옴표, 마크다운 없이 문자 본문만 출력한다.",
   ].join("\n");
+}
+
+// Gemini 오류를 화면에 보여줄 짧은 이유로 바꿉니다. (키 값은 절대 들어가지 않음)
+function explain(status, kind, message) {
+  const text = String(message).toLowerCase();
+  if (status === 429 || kind === "RESOURCE_EXHAUSTED") return "무료 사용량을 넘었어요. 잠시 뒤 다시 시도해주세요 (Gemini 429)";
+  if (text.includes("api key") || kind === "UNAUTHENTICATED" || status === 401) return "API 키가 올바르지 않아요. 키를 다시 등록해주세요 (Gemini " + status + ")";
+  if (status === 403 || kind === "PERMISSION_DENIED") return "API 키에 사용 권한이 없어요. 키를 확인해주세요 (Gemini 403)";
+  if (status === 404 || kind === "NOT_FOUND") return "모델 이름을 찾을 수 없어요. 설정의 모델 이름을 확인해주세요 (Gemini 404)";
+  if (status === 400) return "AI 요청 형식에 문제가 있어요. 만든 사람에게 알려주세요 (Gemini 400)";
+  if (status >= 500) return "Gemini 서버가 잠시 불안정해요. 잠시 뒤 다시 시도해주세요 (Gemini " + status + ")";
+  return "AI가 지금 답하지 못했어요 (Gemini " + status + ")";
 }
 
 export async function writeNotice(env, course, kind) {
@@ -31,35 +44,45 @@ export async function writeNotice(env, course, kind) {
     console.error("GEMINI_API_KEY가 설정되지 않았습니다.");
     throw new ApiError(500, "AI 설정이 아직 끝나지 않았어요. Gemini API 키를 먼저 등록해주세요", "server_config");
   }
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+
+  const send = () => fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: buildPrompt(course, kind) }] }],
+      generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
 
   let res;
   try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: buildPrompt(course, kind) }] }],
-        generationConfig: { temperature: 0.7, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
-      }),
-      signal: AbortSignal.timeout(25000),
-    });
+    res = await send();
+    // 503(Gemini 서버가 바쁨)이면 잠깐 기다렸다가 딱 한 번만 다시 요청합니다.
+    if (res.status === 503) {
+      console.error("Gemini 503: 1.5초 뒤 한 번 더 요청합니다");
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await send();
+    }
   } catch {
     throw new ApiError(502, "AI 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해주세요");
   }
 
   if (!res.ok) {
-    console.error("Gemini 응답 오류 status:", res.status); // 키가 들어갈 수 있는 내용은 기록하지 않음
-    if (res.status === 429) throw new ApiError(502, "AI 무료 사용량을 잠시 넘었어요. 1분 뒤 다시 시도해주세요");
-    if (res.status === 400 || res.status === 403) {
-      throw new ApiError(502, "AI 키가 올바르지 않거나 사용 권한이 없어요. 키를 다시 확인해주세요");
-    }
-    throw new ApiError(502, "AI가 지금 답하지 못했어요. 잠시 뒤 다시 시도해주세요");
+    // Gemini가 돌려준 오류 내용을 읽어 로그에 남깁니다. (키 값은 지우고 기록)
+    const raw = await res.text().catch(() => "");
+    let info = {};
+    try { info = JSON.parse(raw)?.error ?? {}; } catch { /* JSON이 아니면 빈 값 */ }
+    const detail = String(info.message ?? raw).split(key).join("[키 숨김]").slice(0, 500);
+    console.error(`Gemini 오류: 상태코드=${res.status} 종류=${info.status ?? "-"} 모델=${model} 메시지=${detail}`);
+    throw new ApiError(502, explain(res.status, info.status, detail));
   }
 
   const data = await res.json().catch(() => null);
   const out = (data?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
   if (out === "") throw new ApiError(502, "AI가 안내문을 만들지 못했어요. 다시 시도해주세요");
-  return out;
+  // 혹시 AI가 그래도 [강좌]를 비워 두면 실제 강좌명으로 바꿉니다. ([이름], [연락처]는 일부러 그대로 둠)
+  return out.replace(/\[강좌명?\]/g, () => course.name);
 }
