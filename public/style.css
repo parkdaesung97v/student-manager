@@ -4,6 +4,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+.demo-bar { background: #fff7e8; border-bottom: 1px solid #f3dcae; padding: 8px 16px; text-align: center; font-size: 13px; }
 .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
 header.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 header.top h1 { font-size: 20px; margin: 0; }
@@ -36,9 +37,6 @@ th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .msg.err { color: var(--danger); }
 .msg.ok { color: var(--ok); }
 .empty { padding: 24px; text-align: center; color: var(--muted); }
-.login { max-width: 340px; margin: 14vh auto 0; text-align: center; }
-.login input { width: 100%; margin: 12px 0 6px; }
-.login .btn { width: 100%; }
 dialog { border: 0; border-radius: 12px; padding: 20px; width: min(420px, 94vw); }
 dialog::backdrop { background: rgba(0, 0, 0, .35); }
 dialog .row { flex-direction: column; align-items: stretch; }

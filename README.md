@@ -13,7 +13,10 @@
 - AI 안내문 작성: 개강 안내, 출석 독려, 수료 안내 중 고르면 Gemini가 문자 초안을 작성
   - 출석 독려는 출석률 70% 미만 수강생 목록을 함께 보여줌
   - 화면에서 고칠 수 있고 복사 버튼 제공 (실제 문자 발송은 하지 않음)
-- 관리자 비밀번호 하나로 로그인, 목록에서는 연락처 가운데를 가려서 표시 (010-****-1234)
+- 로그인 없이 주소를 열면 바로 사용 (목록에서는 연락처 가운데를 가려서 표시, 010-****-1234)
+  - 실제 서비스라면 관리자 로그인이 필요하지만 포트폴리오라서 뺐습니다
+- 매일 한국 시간 새벽 4시에 샘플 데이터로 초기화 (출석 날짜는 최근 평일 10일)
+- AI 안내문은 모두 합쳐 하루 50번까지 (한국 시간 기준)
 - 샘플 데이터는 모두 가짜입니다 (강좌 2개, 수강생 10명, 2주치 출석)
 
 ## 사용 기술
@@ -22,7 +25,7 @@
 - HTML / CSS / JavaScript (프레임워크 없음)
 
 ## 보안 메모
-- 비밀번호와 Gemini API 키는 코드에 없고 Workers secret에만 있습니다.
+- Gemini API 키는 코드에 없고 Workers secret에만 있습니다.
 - AI에게는 강좌명, 기간, 안내 종류만 보냅니다. 수강생 이름과 연락처는 보내지 않습니다.
 
 ## 배포 주소
@@ -33,7 +36,6 @@ https://student-manager.qkreotjd97v.workers.dev
 npm install
 npx wrangler d1 migrations apply student-manager-db --remote
 npx wrangler d1 execute student-manager-db --remote --file=seed.sql
-npx wrangler secret put ADMIN_PASSWORD
 npx wrangler secret put GEMINI_API_KEY
 npm run deploy
 ```

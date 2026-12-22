@@ -17,6 +17,11 @@
     "GEMINI_MODEL": "gemini-3.5-flash-lite"
   },
 
+  // 매일 UTC 19시 = 한국 시간 새벽 4시에 샘플 데이터로 되돌립니다.
+  "triggers": {
+    "crons": ["0 19 * * *"]
+  },
+
   // D1 데이터베이스 연결. 코드에서 env.DB 로 씁니다.
   "d1_databases": [
     {

@@ -1,8 +1,8 @@
 // /api/ 로 들어온 요청을 처리하는 곳입니다.
 import { ApiError } from "./errors.js";
-import { checkLogin, requireAuth } from "./auth.js";
 import { parseCourse, parseStudent, parseDate, parseId, maskPhone, NOTICE_KINDS } from "./validate.js";
 import { writeNotice } from "./gemini.js";
+import { useAiQuota } from "./quota.js";
 
 const LOW_RATE = 70; // 출석률이 이 값(%)보다 낮으면 "낮음"
 
@@ -48,14 +48,6 @@ function forList(s) {
 export async function handleApi(request, env, url) {
   const path = url.pathname;
   const method = request.method;
-
-  if (path === "/api/login" && method === "POST") {
-    const body = await readJson(request);
-    await checkLogin(body?.password, env);
-    return Response.json({ ok: true });
-  }
-
-  await requireAuth(request, env); // 여기부터는 전부 로그인 필요
 
   // ---- 강좌 ----
   if (path === "/api/courses" && method === "GET") {
@@ -166,6 +158,7 @@ export async function handleApi(request, env, url) {
     const courseId = parseId(body?.course_id, "강좌");
     if (!NOTICE_KINDS.includes(body?.kind)) throw new ApiError(400, "안내 종류를 선택해주세요");
     const course = await getCourse(env, courseId);
+    await useAiQuota(env); // 하루 50번 제한. AI를 부르기 전에 먼저 셉니다.
     const text = await writeNotice(env, course, body.kind);
     return Response.json({ text });
   }

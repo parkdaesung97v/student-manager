@@ -1,7 +1,6 @@
 // 화면 전체 코드 (프레임워크 없이 순수 JavaScript)
 // 사용자가 입력한 값(이름 등)은 항상 textContent로 넣어서, 악성 코드가 실행되지 않게 합니다.
 
-const KEY = "student-manager-password";
 const app = document.getElementById("app");
 
 // ---------- 작은 도구들 ----------
@@ -25,11 +24,9 @@ function today() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// 서버 부르기. 로그인 문제(401)면 저장한 비밀번호를 지우고 로그인 화면으로 갑니다.
+// 서버 부르기
 async function api(method, path, body) {
   const headers = { "Content-Type": "application/json" };
-  const pw = sessionStorage.getItem(KEY);
-  if (pw) headers.Authorization = "Bearer " + encodeURIComponent(pw);
   let res;
   try {
     res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
@@ -38,10 +35,6 @@ async function api(method, path, body) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (data.code === "auth" && path !== "/api/login") {
-      sessionStorage.removeItem(KEY);
-      showLogin();
-    }
     throw new Error(data.error || "문제가 생겼어요. 잠시 뒤 다시 시도해주세요");
   }
   return data;
@@ -75,31 +68,6 @@ function courseSelect(courses, selected, onChange, withAll = false) {
   return sel;
 }
 
-// ---------- 로그인 ----------
-function showLogin() {
-  const pw = h("input", { type: "password", placeholder: "관리자 비밀번호", autocomplete: "current-password" });
-  const msg = message();
-  const btn = h("button", { class: "btn primary", type: "submit" }, "로그인");
-  const form = h("form", { class: "login", onSubmit: async (e) => {
-    e.preventDefault();
-    btn.disabled = true;
-    msg.show("");
-    try {
-      await api("POST", "/api/login", { password: pw.value });
-      sessionStorage.setItem(KEY, pw.value.trim());
-      showMain();
-    } catch (err) {
-      msg.show(err.message, "err");
-    }
-    btn.disabled = false;
-  } },
-  h("h1", {}, "수강생 관리"),
-  h("p", { class: "muted" }, "담당자 전용입니다. 비밀번호를 입력해주세요."),
-  pw, msg, btn);
-  app.replaceChildren(form);
-  pw.focus();
-}
-
 // ---------- 메인 틀 ----------
 const TABS = [
   ["students", "수강생"],
@@ -114,9 +82,7 @@ async function showMain() {
   const tabs = h("nav", { class: "tabs" }, TABS.map(([id, label]) =>
     h("button", { class: id === currentTab ? "on" : "", onClick: () => { currentTab = id; showMain(); } }, label)));
   app.replaceChildren(h("div", { class: "wrap" },
-    h("header", { class: "top" },
-      h("h1", {}, "수강생 관리"),
-      h("button", { class: "btn small", onClick: () => { sessionStorage.removeItem(KEY); showLogin(); } }, "로그아웃")),
+    h("header", { class: "top" }, h("h1", {}, "수강생 관리")),
     tabs, body));
   const screens = { students: studentsScreen, courses: coursesScreen, attendance: attendanceScreen, notice: noticeScreen };
   try {
@@ -329,4 +295,4 @@ async function noticeScreen(body, courses) {
 }
 
 // ---------- 시작 ----------
-if (sessionStorage.getItem(KEY)) showMain(); else showLogin();
+showMain();
